@@ -20,6 +20,16 @@ Vast have live-run validation; Shadeform is experimental and has not had a live
 smoke test. See the [roadmap](ROADMAP.md) for planned features and
 [SECURITY.md](SECURITY.md) for trust and billing limits. Licensed under [MIT](LICENSE).
 
+## Non-goals
+
+- **Not a cluster orchestrator or multi-node trainer.** gipper rents single-GPU
+  or single-machine pods for batch and interactive shell jobs; use Slurm, Ray,
+  or SkyPilot for multi-node distributed clusters.
+- **Not a hosted service or daemon.** State lives in a local append-only ledger;
+  cleanup relies on a local `systemd` user timer (`gipper-reap.timer`).
+- **Linux client only.** Requires OpenSSH and GNU/POSIX `tar`; macOS and
+  Windows clients are unsupported.
+
 ## Install
 
 Requires Linux, Python 3.12+, OpenSSH (`ssh`, `ssh-keygen`), and `tar` with
@@ -266,6 +276,7 @@ memory. To move a job between providers, check [docs/clients.md](docs/clients.md
 - [SECURITY.md](SECURITY.md): trust model and vulnerability reports
 - [RELEASING.md](RELEASING.md): release checklist
 - [CHANGELOG.md](CHANGELOG.md)
+- [llms.txt](llms.txt): concise machine-readable overview for coding agents
 
 ## Serverless GPU queues
 

@@ -1,0 +1,50 @@
+# gipper
+
+> Run GPU jobs across cloud markets (Runpod, Vast.ai, Shadeform) with whole-job cost estimates, verified teardown, upload custody tracking, and a local append-only run ledger. CLI and Python API; stdlib-only runtime.
+
+## Install
+
+- PyPI: `uv tool install gipper` or `pip install gipper`
+- Requirements: Linux, Python 3.12+, OpenSSH (`ssh`, `ssh-keygen`), `tar` with gzip. Zero third-party Python runtime dependencies.
+- Provider keys: `RUNPOD_API_KEY`, `VAST_API_KEY`, `SHADEFORM_API_KEY` via environment or `~/.config/gipper/.env` (mode 600).
+
+## Core CLI Commands
+
+- `gipper --version` — print installed version
+- `gipper pod gpus [--min-mem GB] [--region US,CA] [--udp] [--provider P]` — list and score offers across markets
+- `gipper pod estimate JOB.toml [--provider P]` — whole-job time, dollar, and failure-risk estimate
+- `gipper pod run JOB.toml [--dry-run] [--provider P] [--gpu NAME]` — rent, preflight, upload, run, sync outputs, verify teardown
+- `gipper pod hosts [--provider P]` — learned provider/machine reliability and transfer speeds
+- `gipper pod ls | reap [--dry-run] | reconcile | cost | account` — lifecycle and billing inspection
+- `gipper serverless ...` — Runpod Serverless queue deployment and JSON job submission
+- `gipper custody report | show | find | check | declare` — incident trail for files/secrets sent to rented hosts
+- `gipper ledger [--since YYYY-MM-DD] [--job ID]` — raw JSONL receipts
+
+## Python API
+
+```python
+from gipper import run, ledger
+from gipper.job import load
+from gipper.providers import load as provider
+
+job = load("job.toml")
+offers, ceiling, notes = run.plan(job, provider="vast")
+run_id, outcome = run.run(job, provider="vast", log_dir="runs/x")
+```
+
+## Local Paths & Overrides
+
+- Config: `~/.config/gipper/config.toml` (`GIPPER_CONFIG`)
+- Secrets dotenv: `~/.config/gipper/.env` (`GIPPER_ENV`)
+- SSH keys: `~/.config/gipper/` (`GIPPER_KEYS`)
+- Ledger data: `~/.local/share/gipper/` (`GIPPER_DATA`)
+
+## Docs & Examples
+
+- Website: https://lavallee.github.io/gipper/
+- Quickstart: `docs/quickstart.md`
+- Placement & cost model: `docs/placement.md`
+- Python API & cross-provider jobs: `docs/clients.md`
+- Serverless queues: `docs/serverless.md`
+- Custody & incident response: `docs/custody.md`
+- Examples: `examples/smoke.toml`, `examples/udp-echo.toml`, `examples/serverless/README.md`
