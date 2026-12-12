@@ -216,9 +216,12 @@ def _custody(a):
 
 
 def main(argv=None):
+    from gipper import __version__
+
     sys.stdout.reconfigure(line_buffering=True)  # live output when redirected to a file
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # `gipper pod hosts | head` ends quietly
     ap = argparse.ArgumentParser(prog="gipper", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = ap.add_subparsers(dest="group")
     from gipper.serverless.cli import parser as serverless_parser
     serverless_parser(sub)

@@ -32,12 +32,14 @@ def test_a_late_bill_counts_toward_its_machines_day_not_todays():
     import json
     import time
     from gipper.config import DATA
-    old = [receipt("pod.create", {"provider": "vast", "pod": "9"}, ts="2026-10-20T10:00:00+00:00"),
-           receipt("spend", {"provider": "vast", "pod": "9", "usd": 1.0}, ts="2026-10-20T11:00:00+00:00")]
+    five_days_ago = time.time() - 5 * 86400
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(t))
+    old = [receipt("pod.create", {"provider": "vast", "pod": "9"}, ts=iso(five_days_ago)),
+           receipt("spend", {"provider": "vast", "pod": "9", "usd": 1.0}, ts=iso(five_days_ago + 3600))]
     (DATA / "receipts").mkdir(parents=True, exist_ok=True)
-    with open(DATA / "receipts" / "2026-10.jsonl", "a") as f:
+    with open(DATA / "receipts" / time.strftime("%Y-%m.jsonl", time.gmtime(five_days_ago)), "a") as f:
         f.writelines(json.dumps(r) + "\n" for r in old)
-    reconcile(days=30, providers=[Billed({"9": (1.2, {})})])    # recorded now, for a machine from the 20th
+    reconcile(days=30, providers=[Billed({"9": (1.2, {})})])    # recorded now, for a machine from 5 days ago
     assert spend_since(time.time() - 3600) == 0                 # not today's spend
     assert spend_since(0) == 1.2
 
