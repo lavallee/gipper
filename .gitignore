@@ -9,3 +9,6 @@ dist/
 build/
 .env.*
 !.env.example
+
+# Tool artifacts (estate hygiene, 2026-12-15)
+.somm/
