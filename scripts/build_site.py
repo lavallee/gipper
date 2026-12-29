@@ -1,5 +1,11 @@
-"""Render the Pages site from owned HTML/CSS and public Markdown guides."""
+"""Render the Pages site from owned HTML/CSS and public Markdown guides.
+
+The shared Lyra Forge header, footer and head tags sit between `<!-- lf:... -->`
+markers and docs/lf/ holds their assets; kit's estate_sync.py owns both. A build
+keeps what each page in docs/ already has there and stamps the current version.
+"""
 import html
+import re
 import shutil
 import tomllib
 from pathlib import Path
@@ -20,6 +26,7 @@ GUIDES = {
     "security": ROOT / "SECURITY.md",
 }
 DEST = ROOT / "docs"
+REGION = re.compile(r"<!-- lf:(\w+) -->.*?<!-- /lf:\1 -->", re.S)
 md = MarkdownIt("commonmark").enable("table")
 
 
@@ -40,26 +47,58 @@ def render_guide(slug, source):
                 url += "#" + parts.fragment
             child.attrSet("href", url)
     title = next(t.content for t in tokens if t.type == "inline")
+    # The page's own h1 goes in the hero band; the rest is the guide.
+    assert tokens[0].type == "heading_open" and tokens[0].tag == "h1", source
+    heading = md.renderer.render(tokens[:3], md.options, {}).strip()
+    guides = "".join(f'<li><a href="{name}.html">{html.escape(guide_title(path))}</a></li>'
+                     for name, path in GUIDES.items() if name != slug)
     return f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light"><title>{html.escape(title)} — gipper</title>
 <meta name="description" content="{html.escape(title)}: documentation for the gipper GPU job runner.">
 <link rel="canonical" href="https://lavallee.github.io/gipper/guides/{slug}.html">
-<link rel="stylesheet" href="../style.css"><link rel="icon" href="../favicon.svg" type="image/svg+xml"></head>
-<body><a class="skip" href="#main">Skip to content</a><header class="site-header wrap"><a class="wordmark" href="../index.html">gipper <span>v{VERSION}</span></a><nav aria-label="Documentation"><a href="quickstart.html">Quickstart</a><a href="clients.html">Python API</a><a href="https://github.com/lavallee/gipper">GitHub</a></nav></header>
-<main class="guide wrap" id="main"><a class="back" href="../index.html">gipper documentation</a>{md.renderer.render(tokens, md.options, {})}</main>
-<footer class="wrap footer"><span>gipper v{VERSION} · MIT</span><a href="https://github.com/lavallee/gipper/issues">Report a documentation issue</a></footer></body></html>'''
+<link rel="stylesheet" href="../admiralty-oss.css">
+<link rel="stylesheet" href="../style.css">
+<!-- lf:head --><!-- /lf:head -->
+</head>
+<body>
+<!-- lf:header --><!-- /lf:header -->
+<a class="skip" href="#main">Skip to content</a>
+<div class="adm-hero-band"><div class="adm-wrap"><section class="adm-hero slim">{heading}</section></div></div>
+<main class="adm-main" id="main"><div class="adm-wrap guide">
+{md.renderer.render(tokens[3:], md.options, {})}<nav class="guide-list" aria-label="Guides"><ul>{guides}</ul>
+<p><a href="https://github.com/lavallee/gipper/issues">Report a documentation issue</a></p></nav>
+</div></main>
+<!-- lf:footer --><!-- /lf:footer -->
+</body>
+</html>
+'''
+
+
+def guide_title(path):
+    return next(t.content for t in md.parse(path.read_text()) if t.type == "inline")
+
+
+def write_page(path, text):
+    """Write a page, keeping the shared regions already in docs/ (a new guide borrows a sibling's)."""
+    known = next((p for p in (path, DEST / "guides/security.html") if p.exists() and p.parent == path.parent), None)
+    if known:
+        old = {m[1]: m[0] for m in REGION.finditer(known.read_text())}
+        text = REGION.sub(lambda m: old.get(m[1], m[0]), text)
+    path.write_text(re.sub(r'(<span class="lf-ver">v)[^<]*', lambda m: m[1] + VERSION, text))
 
 
 def main():
     DEST.mkdir(exist_ok=True)
     (DEST / "guides").mkdir(exist_ok=True)
     (DEST / ".nojekyll").touch()
-    (DEST / "index.html").write_text((ROOT / "site/index.html").read_text().replace("{{VERSION}}", VERSION))
-    for name in ("style.css", "favicon.svg"):
+    write_page(DEST / "index.html", (ROOT / "site/index.html").read_text())
+    for name in ("style.css", "admiralty-oss.css"):
         shutil.copyfile(ROOT / "site" / name, DEST / name)
     for slug, source in GUIDES.items():
-        (DEST / "guides" / f"{slug}.html").write_text(render_guide(slug, source))
+        write_page(DEST / "guides" / f"{slug}.html", render_guide(slug, source))
     print(f"Rendered gipper {VERSION}: landing page and {len(GUIDES)} guides")
 
 
